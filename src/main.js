@@ -1,5 +1,4 @@
-// Theme init
-;(function() {
+(function() {
   const t = localStorage.getItem('app_theme') || 'dark'
   if (t === 'light') document.documentElement.setAttribute('data-theme', 'light')
 })()
@@ -8,9 +7,11 @@ import { authService } from './backend/services/authService.js'
 import { buildSidebar } from './frontend/components/sidebar.js'
 import { initModal } from './frontend/components/modal.js'
 import { showToast } from './frontend/components/toast.js'
+import { renderLandingPage } from './frontend/landing/landingPage.js'
 
 import { renderAdminDashboard } from './frontend/pages/admin/adminDashboard.js'
 import { renderAdminUsers } from './frontend/pages/admin/adminUsers.js'
+import { renderAdminCourses } from './frontend/pages/admin/adminCourses.js'
 import { renderAdminLessons } from './frontend/pages/admin/adminLessons.js'
 import { renderAdminTasks } from './frontend/pages/admin/adminTasks.js'
 import { renderAdminMeetings } from './frontend/pages/admin/adminMeetings.js'
@@ -34,7 +35,6 @@ import { renderStudentAnnouncements } from './frontend/pages/student/studentAnno
 import { renderStudentProfile } from './frontend/pages/student/studentProfile.js'
 import { renderStudentSettings } from './frontend/pages/student/studentSettings.js'
 
-import { renderAdminCourses } from './frontend/pages/admin/adminCourses.js'
 import { renderTeacherCourses } from './frontend/pages/teacher/teacherCourses.js'
 import { showCreateCourseModal } from './frontend/pages/teacher/teacherCreateCourse.js'
 import { renderStudentCourses } from './frontend/pages/student/studentCourses.js'
@@ -47,67 +47,96 @@ let userProfile = null
 const loginPage = document.getElementById('loginPage')
 const registerPage = document.getElementById('registerPage')
 const app = document.getElementById('app')
+const sidebarNav = document.getElementById('sidebarNav')
 const sidebarName = document.getElementById('sidebarName')
 const sidebarRole = document.getElementById('sidebarRole')
 const sidebarAvatar = document.getElementById('sidebarAvatar')
 const pageTitle = document.getElementById('pageTitle')
+const pageBreadcrumb = document.getElementById('pageBreadcrumb')
 const mainContent = document.getElementById('mainContent')
 const headerActions = document.getElementById('headerActions')
+const headerUserBtn = document.getElementById('headerUserBtn')
+const headerUserDropdown = document.getElementById('headerUserDropdown')
 
 const loginForm = document.getElementById('loginForm')
 const registerForm = document.getElementById('registerForm')
 const sidebarToggleBtn = document.getElementById('sidebarToggleBtn')
 const sidebarCloseBtn = document.getElementById('sidebarCloseBtn')
 const sidebar = document.getElementById('sidebar')
+const landingContainer = () => document.getElementById('landingContainer')
 
-const linkToRegister = document.getElementById('linkToRegister')
-const linkToLogin = document.getElementById('linkToLogin')
-
-function toggleSidebar() {
-  sidebar.classList.toggle('open')
-}
+function toggleSidebar() { sidebar.classList.toggle('open') }
 sidebarToggleBtn.addEventListener('click', toggleSidebar)
 sidebarCloseBtn.addEventListener('click', toggleSidebar)
 
+window.addEventListener('popstate', router)
+window.addEventListener('error', e => {
+  console.error('Global error:', e.error || e.message)
+  showToast('Ha ocurrido un error inesperado', 'error')
+})
+window.addEventListener('unhandledrejection', e => {
+  console.error('Unhandled rejection:', e.reason)
+  showToast('Ha ocurrido un error inesperado', 'error')
+})
+
+const ROLES = ['admin', 'teacher', 'student']
+function roleForPath(path) {
+  const seg = path.split('/')[1]
+  if (!seg) return null
+  return ROLES.find(r => seg.startsWith(r + '-') || seg === r) || null
+}
+
 function router() {
   const path = window.location.pathname
+  const lc = landingContainer()
+  if (lc) lc.style.display = 'none'
   loginPage.style.display = 'none'
   registerPage.style.display = 'none'
   app.classList.remove('active')
 
-  if (currentUser) {
-    renderApp()
-  } else {
-    if (path === '/register') {
-      registerPage.style.display = 'flex'
-    } else {
-      loginPage.style.display = 'flex'
-      if (path !== '/login' && path !== '/') {
-        history.pushState(null, '', '/login')
-      }
-    }
+  if (!currentUser && path !== '/login' && path !== '/register' && path !== '/' && path !== '/landing') {
+    if (path !== '/') history.pushState(null, '', '/')
+    if (lc) lc.style.display = 'block'
+    else renderLandingPage()
+    return
   }
+
+  if (!currentUser) {
+    if (path === '/register') { registerPage.style.display = 'flex'; return }
+    if (path === '/login' || path === '/') { loginPage.style.display = 'flex'; return }
+    if (lc) lc.style.display = 'block'
+    else renderLandingPage()
+    return
+  }
+
+  const roleMatch = roleForPath(path)
+  if (!roleMatch || roleMatch !== userProfile.role) {
+    const forced = `${userProfile.role}-dashboard`
+    history.pushState(null, '', '/' + forced)
+    renderApp()
+    navigate(forced)
+    return
+  }
+
+  renderApp()
+
+  const view = path.replace('/', '') || `${userProfile.role}-dashboard`
+  navigate(view)
 }
 
-function navigateTo(url) {
-  history.pushState(null, '', url)
+function navigateTo(path) {
+  history.pushState(null, '', path)
   router()
 }
 
-linkToRegister.addEventListener('click', (e) => {
-  e.preventDefault()
-  navigateTo('/register')
-})
+linkToRegister.addEventListener('click', e => { e.preventDefault(); navigateTo('/register') })
+linkToLogin.addEventListener('click', e => { e.preventDefault(); navigateTo('/login') })
 
-linkToLogin.addEventListener('click', (e) => {
+loginForm.addEventListener('submit', async e => {
   e.preventDefault()
-  navigateTo('/login')
-})
-
-window.addEventListener('popstate', router)
-
-loginForm.addEventListener('submit', async (e) => {
-  e.preventDefault()
+  const btn = loginForm.querySelector('button[type="submit"]')
+  btn.disabled = true
+  btn.textContent = 'Ingresando...'
   const email = document.getElementById('loginEmail').value.trim()
   const pass = document.getElementById('loginPass').value.trim()
   try {
@@ -116,10 +145,12 @@ loginForm.addEventListener('submit', async (e) => {
     await checkUserSession()
   } catch (err) {
     showToast(err.message || 'Error al iniciar sesión', 'error')
+  } finally {
+    btn.disabled = false
+    btn.textContent = 'Iniciar Sesión'
   }
 })
 
-// Password strength calculator
 function calcPassStrength(pass) {
   let score = 0
   if (pass.length >= 6) score += 20
@@ -130,7 +161,6 @@ function calcPassStrength(pass) {
   return score
 }
 
-// Live password strength
 document.getElementById('regPass').addEventListener('input', function() {
   const score = calcPassStrength(this.value)
   const fill = document.getElementById('passStrengthFill')
@@ -143,7 +173,6 @@ document.getElementById('regPass').addEventListener('input', function() {
   else { fill.style.background = 'var(--color-success)'; text.textContent = 'Fuerte'; text.style.color = 'var(--color-success)' }
 })
 
-// Toggle password visibility
 function togglePassVis(inputId, btnId) {
   const input = document.getElementById(inputId)
   const btn = document.getElementById(btnId)
@@ -159,8 +188,9 @@ function togglePassVis(inputId, btnId) {
 togglePassVis('regPass', 'regPassToggle')
 togglePassVis('regConfirmPass', 'regConfirmToggle')
 
-registerForm.addEventListener('submit', async (e) => {
+registerForm.addEventListener('submit', async e => {
   e.preventDefault()
+  const btn = registerForm.querySelector('button[type="submit"]')
   const name = document.getElementById('regName').value.trim()
   const username = document.getElementById('regUsername').value.trim()
   const email = document.getElementById('regEmail').value.trim()
@@ -174,23 +204,28 @@ registerForm.addEventListener('submit', async (e) => {
   if (password !== confirmPass) return showToast('Las contraseñas no coinciden', 'error')
   if (calcPassStrength(password) < 40) return showToast('La contraseña es demasiado débil', 'error')
 
+  btn.disabled = true
+  btn.textContent = 'Creando cuenta...'
   try {
     await authService.register(name, username, email, password)
     showToast('Registro completo. Revisa tu email o inicia sesión.', 'success')
     navigateTo('/login')
   } catch (err) {
     showToast(err.message || 'Error al registrarse', 'error')
+  } finally {
+    btn.disabled = false
+    btn.textContent = 'Crear Cuenta'
   }
 })
 
-sidebar.addEventListener('click', async (e) => {
+sidebar.addEventListener('click', async e => {
   const btn = e.target.closest('#logoutBtn, .btn-logout')
   if (!btn) return
   try {
     await authService.logout()
     currentUser = null
     userProfile = null
-    navigateTo('/login')
+    navigateTo('/')
     showToast('Sesión cerrada', 'success')
   } catch (err) {
     showToast(err.message, 'error')
@@ -217,63 +252,103 @@ async function checkUserSession() {
   }
 }
 
+const roleIcons = {
+  admin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>',
+  teacher: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.26 10.147a60.438 60.438 0 0 0-.491 6.347A48.627 48.627 0 0 1 12 20.904a48.627 48.627 0 0 1 8.232-4.41 60.46 60.46 0 0 0-.491-6.347m-15.482 0a50.57 50.57 0 0 0-2.658-.813A59.905 59.905 0 0 1 12 3.493a59.902 59.902 0 0 1 10.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0 1 12 13.489a50.702 50.702 0 0 1 7.74-3.342"/></svg>',
+  student: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>'
+}
+
 function renderApp() {
+  const lc = landingContainer()
+  if (lc) lc.style.display = 'none'
   loginPage.style.display = 'none'
   registerPage.style.display = 'none'
   app.classList.add('active')
 
+  sidebarAvatar.textContent = userProfile.name.charAt(0).toUpperCase()
   sidebarName.textContent = userProfile.name
   const roleLabels = { admin: 'Admin', teacher: 'Profesor', student: 'Estudiante' }
   sidebarRole.textContent = roleLabels[userProfile.role] || userProfile.role
   sidebarRole.className = `badge badge-${userProfile.role}`
-  sidebarAvatar.textContent = userProfile.name.charAt(0).toUpperCase()
+
+  const roleIcon = roleIcons[userProfile.role] || ''
+  headerUserBtn.innerHTML = `
+    <span class="header-user-avatar">${userProfile.name.charAt(0).toUpperCase()}</span>
+    <span class="header-user-name">${userProfile.name}</span>
+    ${roleIcon}
+  `
 
   buildSidebar(userProfile, navigate, () => { sidebar.classList.remove('open') })
-  navigate(`${userProfile.role}-dashboard`)
+  const firstView = window.location.pathname.replace('/', '') || `${userProfile.role}-dashboard`
+  navigate(firstView)
+}
+
+const pageTitles = {
+  dashboard: 'Dashboard', users: 'Usuarios', courses: 'Cursos', lessons: 'Lecciones',
+  tasks: 'Tareas', meetings: 'Reuniones', profile: 'Perfil', settings: 'Configuración',
+  announcements: 'Anuncios', students: 'Estudiantes', 'my-courses': 'Mis Cursos',
+  'courses-new': 'Nuevo Curso'
 }
 
 function navigate(view) {
-  const prettyTitle = view.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
-  pageTitle.textContent = prettyTitle
+  const parts = view.split('-')
+  const role = parts[0]
+  const page = parts.slice(1).join('-')
+  const title = pageTitles[page] || page.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+  const roleLabel = { admin: 'Admin', teacher: 'Profesor', student: 'Estudiante' }[role] || role
+
+  pageBreadcrumb.textContent = title
+  pageTitle.textContent = title
   headerActions.innerHTML = ''
 
-  switch (view) {
-    case 'admin-dashboard': renderAdminDashboard(mainContent); break
-    case 'admin-users': renderAdminUsers(mainContent); break
-    case 'admin-courses': renderAdminCourses(mainContent); break
-    case 'admin-lessons': renderAdminLessons(mainContent); break
-    case 'admin-tasks': renderAdminTasks(mainContent); break
-    case 'admin-meetings': renderAdminMeetings(mainContent); break
-    case 'admin-profile': renderAdminProfile(mainContent, userProfile); break
-    case 'admin-settings': renderAdminSettings(mainContent); break
+  // Track last active nav
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'))
 
-    case 'teacher-dashboard': renderTeacherDashboard(mainContent, userProfile); break
-    case 'teacher-courses':
-      courseService.ensureDemoData(userProfile.id, userProfile.name)
-      renderTeacherCourses(mainContent, headerActions, userProfile)
-      break
-    case 'teacher-courses-new':
-      courseService.ensureDemoData(userProfile.id, userProfile.name)
-      renderTeacherCourses(mainContent, headerActions, userProfile)
-      setTimeout(() => showCreateCourseModal(userProfile), 50)
-      break
-    case 'teacher-lessons': renderTeacherLessons(mainContent, headerActions, userProfile); break
-    case 'teacher-tasks': renderTeacherTasks(mainContent, headerActions, userProfile); break
-    case 'teacher-meetings': renderTeacherMeetings(mainContent, headerActions, userProfile); break
-    case 'teacher-announcements': renderTeacherAnnouncements(mainContent, headerActions, userProfile); break
-    case 'teacher-students': renderTeacherStudents(mainContent); break
-    case 'teacher-profile': renderTeacherProfile(mainContent, userProfile); break
-    case 'teacher-settings': renderTeacherSettings(mainContent, userProfile); break
+  try {
+    switch (view) {
+      case 'admin-dashboard': renderAdminDashboard(mainContent); break
+      case 'admin-users': renderAdminUsers(mainContent); break
+      case 'admin-courses': renderAdminCourses(mainContent); break
+      case 'admin-lessons': renderAdminLessons(mainContent); break
+      case 'admin-tasks': renderAdminTasks(mainContent); break
+      case 'admin-meetings': renderAdminMeetings(mainContent); break
+      case 'admin-profile': renderAdminProfile(mainContent, userProfile); break
+      case 'admin-settings': renderAdminSettings(mainContent); break
 
-    case 'student-dashboard': renderStudentDashboard(mainContent, userProfile); break
-    case 'student-courses': renderStudentCourses(mainContent, userProfile); break
-    case 'student-my-courses': renderStudentMyCourses(mainContent, userProfile); break
-    case 'student-lessons': renderStudentLessons(mainContent); break
-    case 'student-tasks': renderStudentTasks(mainContent, userProfile); break
-    case 'student-meetings': renderStudentMeetings(mainContent); break
-    case 'student-announcements': renderStudentAnnouncements(mainContent); break
-    case 'student-profile': renderStudentProfile(mainContent, userProfile); break
-    case 'student-settings': renderStudentSettings(mainContent, userProfile); break
+      case 'teacher-dashboard': renderTeacherDashboard(mainContent, userProfile); break
+      case 'teacher-courses':
+        courseService.ensureDemoData(userProfile.id, userProfile.name)
+        renderTeacherCourses(mainContent, headerActions, userProfile)
+        break
+      case 'teacher-courses-new':
+        courseService.ensureDemoData(userProfile.id, userProfile.name)
+        renderTeacherCourses(mainContent, headerActions, userProfile)
+        setTimeout(() => showCreateCourseModal(userProfile), 50)
+        break
+      case 'teacher-lessons': renderTeacherLessons(mainContent, headerActions, userProfile); break
+      case 'teacher-tasks': renderTeacherTasks(mainContent, headerActions, userProfile); break
+      case 'teacher-meetings': renderTeacherMeetings(mainContent, headerActions, userProfile); break
+      case 'teacher-announcements': renderTeacherAnnouncements(mainContent, headerActions, userProfile); break
+      case 'teacher-students': renderTeacherStudents(mainContent); break
+      case 'teacher-profile': renderTeacherProfile(mainContent, userProfile); break
+      case 'teacher-settings': renderTeacherSettings(mainContent, userProfile); break
+
+      case 'student-dashboard': renderStudentDashboard(mainContent, userProfile); break
+      case 'student-courses': renderStudentCourses(mainContent, userProfile); break
+      case 'student-my-courses': renderStudentMyCourses(mainContent, userProfile); break
+      case 'student-lessons': renderStudentLessons(mainContent); break
+      case 'student-tasks': renderStudentTasks(mainContent, userProfile); break
+      case 'student-meetings': renderStudentMeetings(mainContent); break
+      case 'student-announcements': renderStudentAnnouncements(mainContent); break
+      case 'student-profile': renderStudentProfile(mainContent, userProfile); break
+      case 'student-settings': renderStudentSettings(mainContent, userProfile); break
+
+      default:
+        mainContent.innerHTML = `<div class="empty-state"><h3>Página no encontrada</h3><p>La vista solicitada no existe.</p></div>`
+    }
+  } catch (err) {
+    console.error('Render error:', err)
+    mainContent.innerHTML = `<div class="empty-state"><h3>Error al cargar la página</h3><p>${err.message}</p></div>`
   }
 
   if (authService.isDemoMode()) {
@@ -281,8 +356,67 @@ function navigate(view) {
   }
 }
 
+function closeLanding() {
+  const lc = landingContainer()
+  if (lc) { lc.style.display = 'none'; lc.remove() }
+}
+
+// Override navigateTo used by landing page buttons
+const originalPushState = history.pushState.bind(history)
+history.pushState = function(data, unused, url) {
+  const path = typeof url === 'string' ? url : (url ? url.toString() : '/')
+  if (path === '/login' || path === '/register') closeLanding()
+  return originalPushState(data, unused, path)
+}
+
+// Handle clicks on landing page nav links
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href]')
+  if (!a || a.hasAttribute('target') || a.href.startsWith('#')) return
+  const url = new URL(a.href)
+  if (url.origin === window.location.origin) {
+    e.preventDefault()
+    const path = url.pathname
+    if (path === '/login' || path === '/register') {
+      closeLanding()
+      loginPage.style.display = 'none'
+      registerPage.style.display = 'none'
+    }
+    navigateTo(path)
+  }
+})
+
+// Header user dropdown
+headerUserBtn.addEventListener('click', e => {
+  e.stopPropagation()
+  headerUserDropdown.classList.toggle('open')
+})
+document.getElementById('headerDropdownProfile').addEventListener('click', () => {
+  headerUserDropdown.classList.remove('open')
+  navigate(`${userProfile.role}-profile`)
+})
+document.getElementById('headerDropdownSettings').addEventListener('click', () => {
+  headerUserDropdown.classList.remove('open')
+  navigate(`${userProfile.role}-settings`)
+})
+document.getElementById('headerLogoutBtn').addEventListener('click', async () => {
+  headerUserDropdown.classList.remove('open')
+  try {
+    await authService.logout()
+    currentUser = null
+    userProfile = null
+    navigateTo('/')
+    showToast('Sesión cerrada', 'success')
+  } catch (err) {
+    showToast(err.message, 'error')
+  }
+})
+document.addEventListener('click', e => {
+  if (headerUserDropdown && !e.target.closest('.header-user-btn') && !e.target.closest('.header-user-dropdown')) {
+    headerUserDropdown.classList.remove('open')
+  }
+})
+
 initModal()
 checkUserSession()
-authService.onAuthChange(() => {
-  checkUserSession()
-})
+authService.onAuthChange(() => { checkUserSession() })
