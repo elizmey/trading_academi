@@ -103,9 +103,9 @@ function router() {
 
   if (!currentUser) {
     if (path === '/register') { registerPage.style.display = 'flex'; return }
-    if (path === '/login' || path === '/') { loginPage.style.display = 'flex'; return }
+    if (path === '/login') { loginPage.style.display = 'flex'; return }
     if (lc) lc.style.display = 'block'
-    else renderLandingPage()
+    else { loginPage.style.display = 'none'; renderLandingPage() }
     return
   }
 
