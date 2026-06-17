@@ -34,9 +34,13 @@
                 <input type="email" id="loginEmail" required placeholder=" " autocomplete="email">
                 <label>Correo Electrónico</label>
               </div>
-              <div class="form-group-custom">
-                <input type="password" id="loginPass" required placeholder=" " autocomplete="current-password">
+              <div class="form-group-custom" style="position:relative">
+                <input type="password" id="loginPass" required placeholder=" " autocomplete="current-password" minlength="1">
                 <label>Contraseña</label>
+                <button type="button" class="pass-toggle-btn" id="loginPassToggle" tabindex="-1" aria-label="Mostrar contraseña">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+                <div class="field-error" id="loginPassError"></div>
               </div>
               <button type="submit" class="btn btn-gold-premium" style="width:100%;justify-content:center;margin-top:8px">
                 Iniciar Sesión
@@ -115,13 +119,14 @@
                 <label>Correo Electrónico</label>
               </div>
               <div class="form-group-custom" style="position:relative">
-                <input type="password" id="regPass" required placeholder=" " minlength="6" autocomplete="new-password">
+                <input type="password" id="regPass" required placeholder=" " minlength="8" autocomplete="new-password">
                 <label>Contraseña</label>
                 <button type="button" class="pass-toggle-btn" id="regPassToggle" tabindex="-1" aria-label="Mostrar contraseña">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
                 <div class="pass-strength-bar"><div class="pass-strength-fill" id="passStrengthFill"></div></div>
                 <div class="pass-strength-text" id="passStrengthText"></div>
+                <div class="pass-requirements" id="passRequirements"></div>
               </div>
               <div class="form-group-custom" style="position:relative">
                 <input type="password" id="regConfirmPass" required placeholder=" " autocomplete="new-password">
@@ -129,6 +134,7 @@
                 <button type="button" class="pass-toggle-btn" id="regConfirmToggle" tabindex="-1" aria-label="Mostrar contraseña">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
+                <div class="field-error" id="regConfirmError"></div>
               </div>
               <button type="submit" class="btn btn-gold-premium" style="width:100%;justify-content:center;margin-top:8px" id="registerSubmitBtn">
                 Crear Cuenta
@@ -265,6 +271,6 @@
     <div class="modal" id="modalContent"></div>
   </div>
 
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
