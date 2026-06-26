@@ -4,15 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && node src/index.js",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build": "cd frontend && npx vite build",
+    "preview": "cd frontend && npx vite preview"
   },
   "devDependencies": {
-    "typescript": "^6.0.3",
-    "vite": "^8.0.12"
-  },
-  "dependencies": {
-    "@supabase/supabase-js": "^2.108.2"
+    "concurrently": "^9.1.2"
   }
 }
