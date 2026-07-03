@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
-    "dev:backend": "cd backend && node src/index.js",
+    "dev:backend": "cd backend && pnpm run start",
     "dev:frontend": "cd frontend && npm run dev",
     "build": "cd frontend && npx vite build",
     "preview": "cd frontend && npx vite preview"

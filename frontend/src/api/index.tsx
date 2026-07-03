@@ -1,5 +1,5 @@
 // @ts-nocheck
-const BASE = '/api'
+const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3008') + '/api'
 
 let _currentUser = null
 let _currentProfile = null

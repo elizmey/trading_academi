@@ -62,8 +62,6 @@ import { renderStudentMyCourses } from './pages/student/studentMyCourses.js'
 let currentUser = null
 let userProfile = null
 let authReady = false
-let inactivityTimer = null
-const SESSION_TIMEOUT_MS = 60 * 1000
 
 const loginPage = document.getElementById('loginPage')
 const registerPage = document.getElementById('registerPage')
@@ -156,35 +154,6 @@ function navigateTo(path) {
   router()
 }
 
-function clearInactivityTimer() {
-  if (inactivityTimer) {
-    clearTimeout(inactivityTimer)
-    inactivityTimer = null
-  }
-}
-
-function scheduleAutoLogout() {
-  clearInactivityTimer()
-  if (!currentUser) return
-  inactivityTimer = setTimeout(async () => {
-    try { await API.logout() } catch {}
-    currentUser = null
-    userProfile = null
-    authReady = true
-    navigateTo('/login')
-    showToast('Sesión cerrada por inactividad', 'info')
-  }, SESSION_TIMEOUT_MS)
-}
-
-function markActivity() {
-  if (!currentUser) return
-  scheduleAutoLogout()
-}
-
-document.addEventListener('mousemove', markActivity, { passive: true })
-document.addEventListener('keydown', markActivity)
-document.addEventListener('click', markActivity, { passive: true })
-document.addEventListener('scroll', markActivity, { passive: true })
 
 linkToRegister.addEventListener('click', e => { e.preventDefault(); navigateTo('/register') })
 linkToLogin.addEventListener('click', e => { e.preventDefault(); navigateTo('/login') })
@@ -402,13 +371,11 @@ async function checkUserSession() {
       const profile = await API.getUserProfile(user.id)
       userProfile = profile
       authReady = true
-      scheduleAutoLogout()
       router()
     } else {
       currentUser = null
       userProfile = null
       authReady = true
-      clearInactivityTimer()
       if (window.__oauthError) {
         const msg = window.__oauthError
         delete window.__oauthError
@@ -422,7 +389,6 @@ async function checkUserSession() {
     currentUser = null
     userProfile = null
     authReady = true
-    clearInactivityTimer()
     if (window.__oauthError) {
       const msg = window.__oauthError
       delete window.__oauthError
